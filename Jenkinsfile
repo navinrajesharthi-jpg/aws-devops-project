@@ -9,6 +9,7 @@ pipeline {
 
     stages {
 
+        // Stage 1: Git Checkout
         stage('Git Checkout') {
             steps {
                 checkout scm
@@ -16,6 +17,7 @@ pipeline {
             }
         }
 
+        // Stage 2: Check Project Files
         stage('Check Files') {
             steps {
                 sh '''
@@ -28,6 +30,39 @@ pipeline {
             }
         }
 
+        // Stage 3: SonarQube Code Analysis
+        stage('SonarQube Code Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        sonar-scanner \
+                        -Dsonar.projectKey=swiggy-devsecops \
+                        -Dsonar.projectName="Swiggy DevSecOps" \
+                        -Dsonar.sources=docker \
+                        -Dsonar.sourceEncoding=UTF-8
+                    '''
+                }
+            }
+        }
+
+        // Stage 4: SonarQube Quality Gate
+        stage('SonarQube Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate()
+
+                        if (qualityGate.status != 'OK') {
+                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
+                        }
+
+                        echo 'SonarQube Quality Gate passed!'
+                    }
+                }
+            }
+        }
+
+        // Stage 5: Docker Build
         stage('Docker Build') {
             steps {
                 sh '''
@@ -38,6 +73,7 @@ pipeline {
             }
         }
 
+        // Stage 6: Docker Image Verification
         stage('Docker Image Verification') {
             steps {
                 sh '''
@@ -62,3 +98,4 @@ pipeline {
         }
     }
 }
+
